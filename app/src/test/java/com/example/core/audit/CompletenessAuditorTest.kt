@@ -50,15 +50,15 @@ class CompletenessAuditorTest {
         )
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
         
-        assertEquals(2, report.rawEntitiesInScope) // raw1 and raw2
+        assertEquals(2, report.rawEntitiesInScope)
         assertEquals(1, report.rawEntitiesMapped)
         assertEquals(1, report.rawEntitiesExcludedReviewed)
         assertEquals(0, report.rawEntitiesUnmapped)
-        assertTrue("Gate C should pass", report.gateC_ClosedSetReconciliationPass)
-        assertTrue("Gate D should pass", report.gateD_InverseLineagePass)
-        assertTrue("Should be production ready", report.isProductionReady)
+        assertEquals(GateStatus.PASS, report.gates["Gate C - Closed-Set Reconciliation"]?.status)
+        assertEquals(GateStatus.PASS, report.gates["Gate D - Inverse Lineage"]?.status)
+        assertFalse("Should not be production ready due to unimplemented gates", report.isProductionReady)
     }
     
     @Test
@@ -71,10 +71,10 @@ class CompletenessAuditorTest {
         val canonicalEntities = emptyList<CanonicalEntityBase>()
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
         
         assertEquals(1, report.rawEntitiesUnmapped)
-        assertFalse("Gate C should fail", report.gateC_ClosedSetReconciliationPass)
+        assertEquals(GateStatus.FAIL, report.gates["Gate C - Closed-Set Reconciliation"]?.status)
         assertFalse("Should not be production ready", report.isProductionReady)
     }
     
@@ -89,10 +89,27 @@ class CompletenessAuditorTest {
         )
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
         
         assertEquals(1, report.canonicalEntitiesWithoutLineage)
-        assertFalse("Gate D should fail", report.gateD_InverseLineagePass)
+        assertEquals(GateStatus.FAIL, report.gates["Gate D - Inverse Lineage"]?.status)
+        assertFalse("Should not be production ready", report.isProductionReady)
+    }
+
+    @Test
+    fun testEmptyDataset_DoesNotPass() {
+        val rawRecords = emptyList<RawAssetRecord>()
+        val mappings = emptyList<CanonicalMappingRecord>()
+        val exclusions = emptyList<ExclusionRecord>()
+        val canonicalEntities = emptyList<CanonicalEntityBase>()
+        
+        val auditor = CompletenessAuditor()
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
+        
+        assertEquals(GateStatus.BLOCKED, report.gates["Gate A - Source Identity"]?.status)
+        assertEquals(GateStatus.BLOCKED, report.gates["Gate B - Extraction"]?.status)
+        assertEquals(GateStatus.BLOCKED, report.gates["Gate C - Closed-Set Reconciliation"]?.status)
+        assertEquals(GateStatus.BLOCKED, report.gates["Gate D - Inverse Lineage"]?.status)
         assertFalse("Should not be production ready", report.isProductionReady)
     }
 

@@ -13,9 +13,11 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.core.PipelineHarness
 import com.example.core.audit.CompletenessReport
 import com.example.core.source.*
+import com.example.core.compiler.CompiledSnapshot
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
@@ -34,6 +36,7 @@ enum class AppScreen {
 @Composable
 fun MainAppScreen() {
     var currentScreen by remember { mutableStateOf(AppScreen.PIPELINE) }
+    var dataBuildResult by remember { mutableStateOf<com.example.core.DataBuildResult?>(null) }
 
     Scaffold(
         bottomBar = {
@@ -48,26 +51,41 @@ fun MainAppScreen() {
                     selected = currentScreen == AppScreen.BUILDER,
                     onClick = { currentScreen = AppScreen.BUILDER },
                     icon = { Text("Build") },
-                    label = { Text("Builder") }
+                    label = { Text("Builder") },
+                    enabled = dataBuildResult?.snapshot != null
                 )
             }
         }
     ) { innerPadding ->
         when (currentScreen) {
-            AppScreen.PIPELINE -> PipelineDashboard(modifier = Modifier.padding(innerPadding))
-            AppScreen.BUILDER -> BuilderView(modifier = Modifier.padding(innerPadding))
+            AppScreen.PIPELINE -> PipelineDashboard(
+                modifier = Modifier.padding(innerPadding),
+                result = dataBuildResult,
+                onRunExtraction = { dataBuildResult = it }
+            )
+            AppScreen.BUILDER -> BuilderView(
+                modifier = Modifier.padding(innerPadding),
+                snapshot = dataBuildResult?.snapshot
+            )
         }
     }
 }
 
 @Composable
-fun BuilderView(modifier: Modifier = Modifier) {
+fun BuilderView(modifier: Modifier = Modifier, snapshot: CompiledSnapshot?) {
     Column(modifier = modifier.padding(16.dp).fillMaxSize()) {
         Text("Rules-Aware Builder (Phase 1)", style = MaterialTheme.typography.headlineSmall)
         Spacer(modifier = Modifier.height(16.dp))
         
+        if (snapshot == null) {
+            Text("No canonical data snapshot available. Run extraction first.")
+            return@Column
+        }
+
+        val mockWeapon = snapshot.entities["mcd:item:mock_sword"]?.displayName ?: "None selected"
+        
         // Placeholder for the equipment slots
-        EquipmentSlotCard(title = "Melee Weapon", itemDescription = "None selected")
+        EquipmentSlotCard(title = "Melee Weapon", itemDescription = mockWeapon)
         EquipmentSlotCard(title = "Armor", itemDescription = "None selected")
         EquipmentSlotCard(title = "Ranged Weapon", itemDescription = "None selected")
         
@@ -101,8 +119,11 @@ fun ArtifactSlotCard(modifier: Modifier = Modifier, title: String) {
 }
 
 @Composable
-fun PipelineDashboard(modifier: Modifier = Modifier) {
-  var report by remember { mutableStateOf<CompletenessReport?>(null) }
+fun PipelineDashboard(
+    modifier: Modifier = Modifier,
+    result: com.example.core.DataBuildResult?,
+    onRunExtraction: (com.example.core.DataBuildResult) -> Unit
+) {
   
   Column(modifier = modifier.padding(16.dp).fillMaxSize()) {
     Text("Minecraft Dungeons Ultimate Build Lab", style = MaterialTheme.typography.headlineSmall)
@@ -112,6 +133,7 @@ fun PipelineDashboard(modifier: Modifier = Modifier) {
     
     Button(onClick = {
         val harness = PipelineHarness()
+        val dataDir = java.io.File("/app/game_data") // Will be missing
         // Simulate a snapshot with 0 installed packages for now
         val snapshot = GameSourceSnapshot(
             snapshotId = "dev_local_01",
@@ -126,45 +148,57 @@ fun PipelineDashboard(modifier: Modifier = Modifier) {
             sourceRootFingerprint = "none",
             canonicalOutputHash = "none",
             status = SnapshotStatus.RESEARCH,
-            notes = listOf("No local game data found. Awaiting user pak directory.")
+            notes = listOf("Checking local path: \${dataDir.absolutePath}")
         )
-        report = harness.runExtraction(snapshot)
+        onRunExtraction(harness.runExtraction(snapshot, dataDir))
     }) {
         Text("Run Extraction Pipeline")
     }
     
     Spacer(modifier = Modifier.height(24.dp))
     
-    report?.let {
+    result?.report?.let { report ->
         Text("Extraction Results:", style = MaterialTheme.typography.titleMedium)
-        Text("Raw Entities Found: ${it.rawEntitiesTotal}")
-        Text("Parse Failures: ${it.rawEntitiesParseFailed}")
-        Text("Unmapped Entities: ${it.rawEntitiesUnmapped}")
+        Text("Raw Entities Found: ${report.rawEntitiesTotal}")
+        Text("Parse Failures: ${report.rawEntitiesParseFailed}")
+        Text("Unmapped Entities: ${report.rawEntitiesUnmapped}")
         
         Spacer(modifier = Modifier.height(16.dp))
         Text("Production Gates:", style = MaterialTheme.typography.titleMedium)
-        GateStatusRow("Gate C - Closed Set Reconciliation", it.gateC_ClosedSetReconciliationPass)
-        GateStatusRow("Gate D - Inverse Lineage", it.gateD_InverseLineagePass)
+        
+        for ((name, gateResult) in report.gates) {
+            GateStatusRow(name, gateResult.status.name, gateResult.reason)
+        }
         
         Spacer(modifier = Modifier.height(16.dp))
-        if (it.isProductionReady) {
+        if (report.isProductionReady) {
             Text("STATUS: PRODUCTION READY", color = MaterialTheme.colorScheme.primary)
         } else {
-            Text("STATUS: RESEARCH / BLOCKED", color = MaterialTheme.colorScheme.error)
+            Text("STATUS: RESEARCH / BLOCKED (See missing real extraction)", color = MaterialTheme.colorScheme.error)
         }
     }
   }
 }
 
 @Composable
-fun GateStatusRow(name: String, passed: Boolean) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(name, modifier = Modifier.weight(1f))
-        Text(
-            if (passed) "PASS" else "FAIL", 
-            color = if (passed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.labelLarge
-        )
+fun GateStatusRow(name: String, status: String, reason: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row {
+            Text(name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            val color = when(status) {
+                "PASS" -> MaterialTheme.colorScheme.primary
+                "FAIL" -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.tertiary
+            }
+            Text(
+                status, 
+                color = color,
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        if (status != "PASS") {
+            Text(reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

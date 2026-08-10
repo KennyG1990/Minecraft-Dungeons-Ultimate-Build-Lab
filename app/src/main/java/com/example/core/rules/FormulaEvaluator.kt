@@ -1,6 +1,56 @@
 package com.example.core.rules
 
+class UnsupportedExpressionException(message: String) : RuntimeException(message)
+
 class FormulaEvaluator {
+    
+    fun isSupported(expr: ValueExpr): Boolean {
+        return when (expr) {
+            is ValueExpr.Constant,
+            is ValueExpr.Variable,
+            is ValueExpr.Parameter -> true
+            is ValueExpr.Add -> isSupported(expr.left) && isSupported(expr.right)
+            is ValueExpr.Subtract -> isSupported(expr.left) && isSupported(expr.right)
+            is ValueExpr.Multiply -> isSupported(expr.left) && isSupported(expr.right)
+            is ValueExpr.Divide -> isSupported(expr.left) && isSupported(expr.right)
+            is ValueExpr.Power -> isSupported(expr.base) && isSupported(expr.exponent)
+            is ValueExpr.Negate -> isSupported(expr.expr)
+            is ValueExpr.Min -> expr.exprs.all { isSupported(it) }
+            is ValueExpr.Max -> expr.exprs.all { isSupported(it) }
+            is ValueExpr.Clamp -> isSupported(expr.expr) && isSupported(expr.min) && isSupported(expr.max)
+            is ValueExpr.Abs -> isSupported(expr.expr)
+            is ValueExpr.Floor -> isSupported(expr.expr)
+            is ValueExpr.Ceil -> isSupported(expr.expr)
+            is ValueExpr.Round -> isSupported(expr.expr)
+            is ValueExpr.Piecewise -> expr.cases.all { isSupportedCondition(it.first) && isSupported(it.second) } && isSupported(expr.defaultExpr)
+            is ValueExpr.Conditional -> isSupportedCondition(expr.condition) && isSupported(expr.trueExpr) && isSupported(expr.falseExpr)
+            
+            // Unsupported Operations
+            is ValueExpr.Lookup,
+            is ValueExpr.Sum,
+            is ValueExpr.Product,
+            is ValueExpr.Count,
+            is ValueExpr.DurationRemaining,
+            is ValueExpr.StackCount,
+            is ValueExpr.ExpectedValue,
+            is ValueExpr.Interpolate,
+            is ValueExpr.CustomVerifiedFunction -> false
+        }
+    }
+    
+    fun isSupportedCondition(cond: ConditionExpr): Boolean {
+        return when (cond) {
+            is ConditionExpr.True,
+            is ConditionExpr.False -> true
+            is ConditionExpr.And -> cond.conditions.all { isSupportedCondition(it) }
+            is ConditionExpr.Or -> cond.conditions.all { isSupportedCondition(it) }
+            is ConditionExpr.Not -> isSupportedCondition(cond.condition)
+            is ConditionExpr.Compare -> isSupported(cond.left) && isSupported(cond.right)
+            
+            // State-based and context queries are not fully supported in the pure evaluator yet
+            else -> false
+        }
+    }
     
     fun evaluate(expr: ValueExpr, env: Map<String, Double>): Double {
         return when (expr) {
@@ -29,7 +79,7 @@ class FormulaEvaluator {
             is ValueExpr.Floor -> Math.floor(evaluate(expr.expr, env))
             is ValueExpr.Ceil -> Math.ceil(evaluate(expr.expr, env))
             is ValueExpr.Round -> Math.round(evaluate(expr.expr, env)).toDouble()
-            is ValueExpr.Lookup -> throw UnsupportedOperationException("Lookup not implemented in mock evaluator")
+            is ValueExpr.Lookup -> throw UnsupportedExpressionException("Lookup not implemented in mock evaluator")
             is ValueExpr.Piecewise -> {
                 for (case in expr.cases) {
                     if (evaluateCondition(case.first, env)) {
@@ -45,14 +95,14 @@ class FormulaEvaluator {
                     evaluate(expr.falseExpr, env)
                 }
             }
-            is ValueExpr.Sum -> throw UnsupportedOperationException("List operations not implemented")
-            is ValueExpr.Product -> throw UnsupportedOperationException("List operations not implemented")
-            is ValueExpr.Count -> throw UnsupportedOperationException("List operations not implemented")
-            is ValueExpr.DurationRemaining -> throw UnsupportedOperationException("Contextual operations not implemented")
-            is ValueExpr.StackCount -> throw UnsupportedOperationException("Contextual operations not implemented")
-            is ValueExpr.ExpectedValue -> throw UnsupportedOperationException("Probabilistic operations not implemented")
-            is ValueExpr.Interpolate -> throw UnsupportedOperationException("Interpolation not implemented")
-            is ValueExpr.CustomVerifiedFunction -> throw UnsupportedOperationException("Custom functions not implemented")
+            is ValueExpr.Sum -> throw UnsupportedExpressionException("List operations not implemented")
+            is ValueExpr.Product -> throw UnsupportedExpressionException("List operations not implemented")
+            is ValueExpr.Count -> throw UnsupportedExpressionException("List operations not implemented")
+            is ValueExpr.DurationRemaining -> throw UnsupportedExpressionException("Contextual operations not implemented")
+            is ValueExpr.StackCount -> throw UnsupportedExpressionException("Contextual operations not implemented")
+            is ValueExpr.ExpectedValue -> throw UnsupportedExpressionException("Probabilistic operations not implemented")
+            is ValueExpr.Interpolate -> throw UnsupportedExpressionException("Interpolation not implemented")
+            is ValueExpr.CustomVerifiedFunction -> throw UnsupportedExpressionException("Custom functions not implemented")
         }
     }
 
@@ -76,7 +126,7 @@ class FormulaEvaluator {
                 }
             }
             // State-based queries omitted from this pure mock
-            else -> throw UnsupportedOperationException("Complex condition not implemented in mock evaluator")
+            else -> throw UnsupportedExpressionException("Complex condition not implemented in mock evaluator")
         }
     }
 }
