@@ -125,32 +125,27 @@ fun PipelineDashboard(
     onRunExtraction: (com.example.core.DataBuildResult) -> Unit
 ) {
   
+    var customPath by remember { mutableStateOf("") }
+
   Column(modifier = modifier.padding(16.dp).fillMaxSize()) {
     Text("Minecraft Dungeons Ultimate Build Lab", style = MaterialTheme.typography.headlineSmall)
-    Text("Phase 0: Data Foundation & Extraction", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+    Text("Phase 0 — Architecture Implemented / Extraction In Progress", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
     
     Spacer(modifier = Modifier.height(24.dp))
     
+    OutlinedTextField(
+        value = customPath,
+        onValueChange = { customPath = it },
+        label = { Text("Custom MCD Installation Path (Optional)") },
+        modifier = Modifier.fillMaxWidth()
+    )
+    
+    Spacer(modifier = Modifier.height(16.dp))
+    
     Button(onClick = {
         val harness = PipelineHarness()
-        val dataDir = java.io.File("/app/game_data") // Will be missing
-        // Simulate a snapshot with 0 installed packages for now
-        val snapshot = GameSourceSnapshot(
-            snapshotId = "dev_local_01",
-            gameVersionLabel = "UNKNOWN",
-            buildIdentifier = null,
-            platformDistribution = PlatformDistribution.UNKNOWN,
-            createdAtUtc = Instant.now(),
-            extractorVersion = "0.1.0",
-            normalizerVersion = "0.1.0",
-            rulesetVersion = "0.1.0",
-            sourcePackages = emptyList(),
-            sourceRootFingerprint = "none",
-            canonicalOutputHash = "none",
-            status = SnapshotStatus.RESEARCH,
-            notes = listOf("Checking local path: \${dataDir.absolutePath}")
-        )
-        onRunExtraction(harness.runExtraction(snapshot, dataDir))
+        val dataDir = if (customPath.isNotBlank()) java.io.File(customPath) else null
+        onRunExtraction(harness.runExtraction(dataDir))
     }) {
         Text("Run Extraction Pipeline")
     }
@@ -162,6 +157,11 @@ fun PipelineDashboard(
         Text("Raw Entities Found: ${report.rawEntitiesTotal}")
         Text("Parse Failures: ${report.rawEntitiesParseFailed}")
         Text("Unmapped Entities: ${report.rawEntitiesUnmapped}")
+        
+        if (result.outputDir != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("Reports saved to: \${result.outputDir.absolutePath}", style = MaterialTheme.typography.labelSmall)
+        }
         
         Spacer(modifier = Modifier.height(16.dp))
         Text("Production Gates:", style = MaterialTheme.typography.titleMedium)

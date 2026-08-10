@@ -3,12 +3,28 @@ package com.example.core.audit
 import com.example.core.extractor.MechanicalRelevance
 import com.example.core.extractor.RawAssetRecord
 import com.example.core.normalizer.*
-import com.example.core.source.ParseStatus
+import com.example.core.source.*
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
 
 class CompletenessAuditorTest {
+
+    private fun createDummySnapshot(packages: List<SourcePackage> = emptyList(), fingerprint: String = "hash123") = GameSourceSnapshot(
+        snapshotId = "snap1",
+        gameVersionLabel = "1.0",
+        buildIdentifier = "1.0",
+        platformDistribution = PlatformDistribution.UNKNOWN,
+        createdAtUtc = Instant.now(),
+        extractorVersion = "0.1",
+        normalizerVersion = "0.1",
+        rulesetVersion = "0.1.0",
+        sourcePackages = packages,
+        sourceRootFingerprint = fingerprint,
+        canonicalOutputHash = "hash",
+        status = SnapshotStatus.PRODUCTION,
+        notes = emptyList()
+    )
 
     @Test
     fun testClosedSetReconciliation_PassesWhenEverythingMappedOrExcluded() {
@@ -49,8 +65,9 @@ class CompletenessAuditorTest {
             createCanonicalEntity("can1", listOf(RawLineage("raw1", LineageRelationship.IDENTITY, emptyList(), "high", "")))
         )
         
+        val pkg = SourcePackage("pkg1", "path", "file.pak", 100, "hash", ContainerType.PAK, ParseStatus.PARSED, emptyList(), "none", 1, Instant.now())
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0, createDummySnapshot(listOf(pkg)))
         
         assertEquals(2, report.rawEntitiesInScope)
         assertEquals(1, report.rawEntitiesMapped)
@@ -71,7 +88,7 @@ class CompletenessAuditorTest {
         val canonicalEntities = emptyList<CanonicalEntityBase>()
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0, createDummySnapshot())
         
         assertEquals(1, report.rawEntitiesUnmapped)
         assertEquals(GateStatus.FAIL, report.gates["Gate C - Closed-Set Reconciliation"]?.status)
@@ -89,7 +106,7 @@ class CompletenessAuditorTest {
         )
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0, createDummySnapshot())
         
         assertEquals(1, report.canonicalEntitiesWithoutLineage)
         assertEquals(GateStatus.FAIL, report.gates["Gate D - Inverse Lineage"]?.status)
@@ -104,7 +121,7 @@ class CompletenessAuditorTest {
         val canonicalEntities = emptyList<CanonicalEntityBase>()
         
         val auditor = CompletenessAuditor()
-        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0)
+        val report = auditor.runAudit(rawRecords, canonicalEntities, mappings, exclusions, emptyMap(), 0, createDummySnapshot(fingerprint = "EMPTY"))
         
         assertEquals(GateStatus.BLOCKED, report.gates["Gate A - Source Identity"]?.status)
         assertEquals(GateStatus.BLOCKED, report.gates["Gate B - Extraction"]?.status)
