@@ -1,0 +1,6 @@
+{
+  "name": "Minecraft Dungeons Ultimate Build Lab",
+  "description": "Theorycrafting application: a rules-aware character builder, legality validator, combat simulator, optimizer, inventory evaluator, and acquisition planner for Minecraft Dungeons.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

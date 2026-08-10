@@ -1,0 +1,62 @@
+package com.example.core.rules
+
+sealed class ConditionExpr {
+    object True : ConditionExpr()
+    object False : ConditionExpr()
+    data class And(val conditions: List<ConditionExpr>) : ConditionExpr()
+    data class Or(val conditions: List<ConditionExpr>) : ConditionExpr()
+    data class Not(val condition: ConditionExpr) : ConditionExpr()
+    data class Compare(val left: ValueExpr, val operator: CompareOp, val right: ValueExpr) : ConditionExpr()
+    data class HasTag(val tag: String) : ConditionExpr()
+    data class HasStatus(val statusId: String) : ConditionExpr()
+    data class MissingStatus(val statusId: String) : ConditionExpr()
+    data class ResourceAtLeast(val resourceId: String, val amount: ValueExpr) : ConditionExpr()
+    data class HealthFractionCompare(val operator: CompareOp, val fraction: Double) : ConditionExpr()
+    data class EventTagMatch(val tags: List<String>) : ConditionExpr()
+    data class SourceEntityMatch(val entityIds: List<String>) : ConditionExpr()
+    data class TargetEntityMatch(val entityIds: List<String>) : ConditionExpr()
+    data class DistanceCompare(val operator: CompareOp, val distance: ValueExpr) : ConditionExpr()
+    data class EnemyCountCompare(val operator: CompareOp, val count: ValueExpr) : ConditionExpr()
+    object IsBoss : ConditionExpr()
+    object IsEnchanted : ConditionExpr()
+    data class ItemKindMatch(val kinds: List<String>) : ConditionExpr()
+    data class DamageTypeMatch(val types: List<String>) : ConditionExpr()
+    data class ProjectileLineageMatch(val lineageRules: List<String>) : ConditionExpr()
+    data class ComboStepCompare(val operator: CompareOp, val step: Int) : ConditionExpr()
+    data class TierCompare(val operator: CompareOp, val tier: Int) : ConditionExpr()
+    data class CustomVerifiedPredicate(val predicateId: String, val params: Map<String, Any>) : ConditionExpr()
+}
+
+enum class CompareOp {
+    EQ, NE, LT, LTE, GT, GTE
+}
+
+sealed class ValueExpr {
+    data class Constant(val value: Double) : ValueExpr()
+    data class Variable(val name: String) : ValueExpr()
+    data class Parameter(val name: String) : ValueExpr()
+    data class Add(val left: ValueExpr, val right: ValueExpr) : ValueExpr()
+    data class Subtract(val left: ValueExpr, val right: ValueExpr) : ValueExpr()
+    data class Multiply(val left: ValueExpr, val right: ValueExpr) : ValueExpr()
+    data class Divide(val left: ValueExpr, val right: ValueExpr) : ValueExpr()
+    data class Power(val base: ValueExpr, val exponent: ValueExpr) : ValueExpr()
+    data class Negate(val expr: ValueExpr) : ValueExpr()
+    data class Min(val exprs: List<ValueExpr>) : ValueExpr()
+    data class Max(val exprs: List<ValueExpr>) : ValueExpr()
+    data class Clamp(val expr: ValueExpr, val min: ValueExpr, val max: ValueExpr) : ValueExpr()
+    data class Abs(val expr: ValueExpr) : ValueExpr()
+    data class Floor(val expr: ValueExpr) : ValueExpr()
+    data class Ceil(val expr: ValueExpr) : ValueExpr()
+    data class Round(val expr: ValueExpr) : ValueExpr()
+    data class Lookup(val curveId: String, val key: ValueExpr) : ValueExpr()
+    data class Piecewise(val cases: List<Pair<ConditionExpr, ValueExpr>>, val defaultExpr: ValueExpr) : ValueExpr()
+    data class Conditional(val condition: ConditionExpr, val trueExpr: ValueExpr, val falseExpr: ValueExpr) : ValueExpr()
+    data class Sum(val listExpr: ValueExpr) : ValueExpr()
+    data class Product(val listExpr: ValueExpr) : ValueExpr()
+    data class Count(val listExpr: ValueExpr) : ValueExpr()
+    object DurationRemaining : ValueExpr()
+    object StackCount : ValueExpr()
+    data class ExpectedValue(val distExpr: ValueExpr) : ValueExpr()
+    data class Interpolate(val method: String, val points: List<ValueExpr>) : ValueExpr()
+    data class CustomVerifiedFunction(val functionId: String, val args: List<ValueExpr>) : ValueExpr()
+}
