@@ -1,3 +1,7 @@
+<!-- universal-workflow:pointer:start -->
+**Agent entry point** · Load [WORKFLOW.md](WORKFLOW.md) and the project adapter before work. The approved universal procedure supersedes older embedded summaries. Preserve local safety and release controls.
+<!-- universal-workflow:pointer:end -->
+
 # System Instructions for AI Agent
 
 These instructions must be strictly followed when working on the Minecraft Dungeons Ultimate Build Lab.
